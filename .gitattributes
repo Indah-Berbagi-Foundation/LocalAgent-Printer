@@ -1,0 +1,4 @@
+* text=auto
+# cmd.exe butuh CRLF agar `goto`/label di batch file terbaca benar.
+*.bat text eol=crlf
+*.cmd text eol=crlf

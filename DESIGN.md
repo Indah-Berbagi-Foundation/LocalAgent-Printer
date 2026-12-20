@@ -1,0 +1,148 @@
+# DESIGN.md — LocalAgent Printer
+
+Catatan desain sebelum implementasi. **Setiap perubahan kode wajib punya entri di sini sebelum kodenya ditulis** (lihat [AGENTS.md](AGENTS.md)).
+
+- Entri terbaru di **paling atas** (di bawah bagian "Entri").
+- Satu entri per perubahan/fitur. Jangan menghapus entri lama; tandai `Dibatalkan` bila tidak jadi.
+- Status: `Draft` → `Disetujui` → `Dikerjakan` → `Selesai` (atau `Dibatalkan`).
+- Perubahan protokol WebSocket: entri utama di `../Backend API - SaungKpSawah/DESIGN.md`, entri di sini merujuk ke ID-nya.
+- ID entri: `AGENT-YYYYMMDD-<slug>`, mis. `AGENT-20261220-ws-error-handler`.
+
+---
+
+## Template entri lengkap
+
+Pakai untuk fitur baru, perubahan protokol WebSocket, perubahan instalasi/konfigurasi, dependency baru, perubahan CI/rilis.
+
+```markdown
+### AGENT-YYYYMMDD-<slug> — <judul singkat>
+
+- **Status:** Draft
+- **Tanggal:** YYYY-MM-DD
+- **Terkait:** BE-YYYYMMDD-<slug> / tidak ada
+
+**Konteks / masalah**
+Apa yang terjadi sekarang dan kenapa perlu diubah.
+
+**Tujuan**
+- ...
+
+**Non-tujuan**
+- ...
+
+**Pendekatan**
+Rancangan solusi dan alasannya. Alternatif yang dipertimbangkan.
+
+**Perubahan protokol / konfigurasi**
+Pesan WebSocket, variabel `.env`, langkah instalasi yang berubah — sebelum vs sesudah. Tulis "Tidak ada" bila tidak ada.
+
+**File terdampak**
+- `index.js` — apa yang berubah
+
+**Rencana pengujian**
+- `node --check index.js`
+- Uji cetak: printer (58/80 mm, Bluetooth/USB), API mati/hidup, printer dicabut
+
+**Risiko & pertanyaan terbuka**
+- ...
+
+**Hasil** (diisi setelah selesai)
+Apa yang benar-benar diimplementasikan, penyimpangan dari desain, hasil uji.
+```
+
+## Template entri ringkas
+
+Untuk perbaikan kecil yang tidak mengubah protokol maupun cara instalasi.
+
+```markdown
+### AGENT-YYYYMMDD-<slug> — <judul singkat>
+
+- **Status:** Draft
+- **Masalah:** ...
+- **Perubahan:** ... (file: `index.js`)
+- **Verifikasi:** ...
+- **Hasil:** (diisi setelah selesai)
+```
+
+---
+
+## Entri
+
+### AGENT-20261220-bat-crlf — `start.bat` selalu ber-line ending CRLF
+
+- **Status:** Selesai (belum di-commit)
+- **Masalah:** `start.bat` tersimpan dengan line ending LF dan repo belum punya `.gitattributes`. Zip rilis dibuat dari checkout di runner Windows; bila `start.bat` di zip tetap LF, `cmd.exe` bisa gagal menemukan label (`goto loop` → "The system cannot find the batch label specified"), sehingga restart otomatis rusak di PC kasir.
+- **Perubahan:** tambah `.gitattributes`: `* text=auto`, `*.bat text eol=crlf`, `*.cmd text eol=crlf`; ubah `start.bat` lokal ke CRLF.
+- **Verifikasi:** `git ls-files --eol start.bat` menunjukkan `w/crlf` dan atribut `eol=crlf`; `start.bat` dijalankan di `cmd` tanpa error label.
+- **Hasil:** `start.bat` sekarang CRLF; `git check-attr` → `eol: crlf`. Uji `goto` label di `cmd` dengan file CRLF lolos. Zip dari runner Windows akan ikut CRLF.
+
+### AGENT-20261220-ci-workflows-yib — Pakai reusable workflow milik YIB
+
+- **Status:** Selesai (belum di-commit; repo `Indah-Berbagi-Foundation/ci-workflows` sudah publik)
+- **Masalah:** `release.yml` bergantung pada `SuikaStudio/ci-workflows` (org lain).
+- **Perubahan:** `uses:` versioning di `.github/workflows/release.yml` diganti ke `Indah-Berbagi-Foundation/ci-workflows/...@main`; rujukan di `readme.md` & `AGENTS.md` ikut diganti. Detail di BE-20261220-ci-workflows-yib.
+- **Verifikasi:** YAML valid. Run nyata menunggu repo `ci-workflows` di-push (publik).
+- **Hasil:** sesuai rencana.
+
+### AGENT-20261220-release-zip — CI rilis zip Windows + `start.bat` + dokumentasi
+
+- **Status:** Dikerjakan (file sudah dibuat, belum di-commit; menunggu rilis pertama)
+- **Tanggal:** 2026-12-20
+- **Terkait:** BE-20261220-cicd-dokploy
+
+**Konteks / masalah**
+Belum ada CI, paket siap pakai, maupun panduan instalasi (`readme.md` hanya "Menyusul..."). Memasang agent di PC kasir masih manual (clone + `npm install`). `.env.example` tidak sesuai kebiasaan (semua baris dikomentari).
+
+**Tujuan**
+- Setiap push ke `main`: cek → versioning → zip Windows x64 berisi `node_modules` → GitHub Release.
+- `start.bat`: launcher sekali klik dengan pengecekan Node/.env dan auto-restart.
+- README panduan instalasi untuk admin/kasir, AGENTS.md, DESIGN.md.
+
+**Non-tujuan**
+- Deploy ke Dokploy (agent berjalan di PC kasir).
+- Memperbaiki temuan di `index.js`; dicatat sebagai kandidat entri di bawah.
+- Membundel `node.exe` portabel (user tetap install Node.js 22).
+
+**Pendekatan**
+- Versioning memakai workflow reusable publik `SuikaStudio/ci-workflows/versioning.yml`, sama dengan API & web.
+- Paket dibuat di `windows-latest` (`npm ci --omit=dev`) karena `sharp`/`serialport` memakai binary native per OS; zip dari Linux tidak akan jalan di Windows.
+- `start.bat`: `cd /d "%~dp0"`, cek `where node`, cek `.env`, `npm ci --omit=dev` bila `node_modules` belum ada, lalu loop `node index.js` + jeda 5 detik. Loop ini juga menutupi crash saat API tidak bisa diakses (belum ada `ws.on("error")`).
+- Auto-start lewat shortcut di `shell:startup` (didokumentasikan, tanpa skrip installer).
+
+**Perubahan protokol / konfigurasi**
+- `.env.example`: kini berisi `WS_URL=` dan `PRINTER_COM=` aktif (sebelumnya dikomentari). Kode tidak berubah.
+- Instalasi: unduh zip dari Releases → isi `.env` → `start.bat`.
+
+**File terdampak**
+- `.github/workflows/release.yml`, `.github/workflows/pr-check.yml` — baru
+- `.github/assets/saung-logo.png` — logo untuk README
+- `start.bat` — baru
+- `.env.example` — diperbarui
+- `readme.md` — ditulis ulang; `AGENTS.md`, `DESIGN.md` — baru
+
+**Rencana pengujian**
+- Push pertama ke `main`: tag `v0.x.y` & release berisi zip terbuat.
+- Ekstrak zip di PC Windows bersih + Node 22 → isi `.env` → `start.bat` → `Connected to server` → Cetak Invoice dari dashboard.
+
+**Risiko & pertanyaan terbuka**
+- Bergantung pada repo publik `SuikaStudio/ci-workflows`.
+- Ukuran zip cukup besar karena `sharp` (libvips) + `node_modules`.
+- Riwayat commit lama tidak memakai Conventional Commits; rilis pertama dihitung dari seluruh riwayat.
+
+**Hasil**
+- Semua file di atas sudah dibuat.
+- Workflow belum dijalankan (belum di-push). `start.bat` belum diuji di PC kasir.
+
+---
+
+### Kandidat entri (temuan analisis 2026-12-20, belum dirancang)
+
+Daftar ini bukan rancangan. Buat entri lengkap sebelum mengerjakan salah satunya.
+
+- **Ketahanan koneksi**: tambah `ws.on("error")`, `JSON.parse` di dalam `try/catch`, validasi `WS_URL` saat start dengan pesan jelas.
+- **Reset printer saat error**: kosongkan `device` bila open/write gagal agar job berikutnya membuka ulang port; `await` hasil `flush()` sebelum log sukses.
+- **Konfigurasi via `.env`**: `PRINTER_ID` (butuh perubahan backend, lihat BE), `PRINTER_BAUD`, `PRINTER_WIDTH` (384 untuk 58 mm, 576 untuk 80 mm).
+- **Auto-detect lebih cerdas** daripada "port terakhir" (filter Bluetooth/USB-serial, atau wajibkan `PRINTER_COM`).
+- **Auth WebSocket** (token) — mengikuti entri backend.
+- Hapus dependency `@node-escpos/usb-adapter` yang tidak dipakai; samakan lisensi `package.json` dengan `LICENSE`.
+- Opsi pemasangan sebagai Windows service (NSSM/pm2) dan log ke file.

@@ -1,0 +1,109 @@
+name: Release
+
+# LocalAgent dipasang di komputer kasir (Windows), bukan di server.
+# Setiap push ke `main`: cek → versioning → paket zip Windows x64 (berisi node_modules) → GitHub Release.
+
+permissions:
+  contents: write
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Syntax check
+        run: node --check index.js
+
+  versioning:
+    name: Versioning
+    needs: check
+    uses: Indah-Berbagi-Foundation/ci-workflows/.github/workflows/versioning.yml@main
+    with:
+      branch: main
+    secrets:
+      token: ${{ secrets.GITHUB_TOKEN }}
+
+  package:
+    name: Package (Windows x64)
+    needs: versioning
+    # Modul native (sharp, serialport) beda binary per OS, jadi zip wajib dibuat di Windows.
+    runs-on: windows-latest
+    env:
+      PKG_NAME: LocalAgent-Printer-${{ needs.versioning.outputs.new_tag }}-win-x64
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install production dependencies
+        run: npm ci --omit=dev
+
+      - name: Build zip
+        shell: pwsh
+        run: |
+          $dest = "dist/$env:PKG_NAME"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          Copy-Item index.js, package.json, package-lock.json, .env.example, start.bat, readme.md, LICENSE -Destination $dest
+          Copy-Item node_modules -Destination $dest -Recurse
+          Compress-Archive -Path "$dest/*" -DestinationPath "dist/$env:PKG_NAME.zip"
+          Get-Item "dist/$env:PKG_NAME.zip" | Select-Object Name, Length
+
+      - name: Upload zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: localagent-zip
+          path: dist/${{ env.PKG_NAME }}.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: GitHub Release
+    needs: [versioning, package]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download changelog artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: changelog
+          path: /tmp
+
+      - name: Download zip artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: localagent-zip
+          path: /tmp/release
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.versioning.outputs.new_tag }}
+          name: ${{ needs.versioning.outputs.new_tag }}
+          body_path: /tmp/changelog.txt
+          files: /tmp/release/*.zip
+          prerelease: false

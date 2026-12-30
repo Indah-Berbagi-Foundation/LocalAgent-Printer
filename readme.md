@@ -1,12 +1,43 @@
 <p align="center">
-  <img src=".github/assets/saung-logo.png" alt="Saung Kampung Sawah" width="160">
+  <img src=".github/assets/saung-logo.png" alt="Saung Kampung Sawah" width="140">
 </p>
 
 <h1 align="center">LocalAgent Printer</h1>
 
-<p align="center">Program di komputer kasir yang mencetak invoice dari dashboard Saung Kampung Sawah ke printer thermal.</p>
+<p align="center">
+  Program di komputer kasir yang mencetak invoice dari dashboard Saung Kampung Sawah ke printer thermal.
+</p>
 
-**Cara kerja:** agent terhubung ke API lewat WebSocket. Saat admin menekan **Cetak Invoice**, API mengirim gambar invoice, lalu agent mencetaknya lewat port COM (USB-serial / Bluetooth, kertas 58 mm).
+<p align="center">
+  <a href="https://github.com/Indah-Berbagi-Foundation/LocalAgent-Printer/releases/latest"><img alt="Rilis terbaru" src="https://img.shields.io/github/v/release/Indah-Berbagi-Foundation/LocalAgent-Printer?label=rilis&color=2e7d32"></a>
+  <a href="https://github.com/Indah-Berbagi-Foundation/LocalAgent-Printer/actions/workflows/release.yml"><img alt="Release" src="https://github.com/Indah-Berbagi-Foundation/LocalAgent-Printer/actions/workflows/release.yml/badge.svg"></a>
+  <img alt="Node.js 22" src="https://img.shields.io/badge/Node.js-22_LTS-5FA04E?logo=nodedotjs&logoColor=white">
+  <img alt="Windows x64" src="https://img.shields.io/badge/Windows-x64-0078D4?logo=windows&logoColor=white">
+  <img alt="Printer 58 mm" src="https://img.shields.io/badge/printer-thermal_58_mm-555">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Indah-Berbagi-Foundation/LocalAgent-Printer/releases/latest"><b>⬇️ Unduh versi terbaru</b></a>
+</p>
+
+---
+
+## Cara kerja
+
+```mermaid
+sequenceDiagram
+    actor K as Admin/kasir
+    participant A as API
+    participant L as LocalAgent (PC kasir)
+    participant P as Printer thermal
+    L->>A: register + AGENT_TOKEN (WebSocket)
+    A-->>L: register_ok
+    K->>A: Cetak Invoice di dashboard
+    A->>L: gambar invoice (PNG)
+    L->>P: cetak lewat port COM
+```
+
+Agent terhubung ke API lewat WebSocket. Saat admin menekan **Cetak Invoice**, API mengirim gambar invoice, lalu agent mencetaknya lewat port COM (USB-serial / Bluetooth, kertas 58 mm).
 
 ## Instalasi (Windows)
 
@@ -16,13 +47,22 @@
 4. Salin `.env.example` menjadi `.env`:
    ```env
    WS_URL=wss://<domain-api>
+   AGENT_TOKEN=<token dari admin server>
    PRINTER_COM=COM4
    ```
-5. Klik dua kali **`start.bat`**. Jika berhasil, muncul `Connected to server`.
+   `AGENT_TOKEN` harus sama dengan `AGENT_TOKEN` di Environment server API (Dokploy). Belum ada? Buat sekali, lalu isi di kedua tempat dan restart API:
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+   ```
+5. Klik dua kali **`start.bat`**. Jika berhasil, muncul `Connected to server` lalu `Printer registered`.
 
-**Jalan otomatis saat login:** `Win + R` → `shell:startup` → buat shortcut ke `start.bat` di folder itu.
+> [!WARNING]
+> Simpan `AGENT_TOKEN` seperti password; siapa pun yang memegangnya bisa menerima job cetak.
 
-**Update:** ekstrak zip versi baru menimpa folder lama, tetapi pertahankan `.env`.
+> [!TIP]
+> **Jalan otomatis saat login:** `Win + R` → `shell:startup` → buat shortcut ke `start.bat` di folder itu.
+>
+> **Update:** ekstrak zip versi baru menimpa folder lama, tetapi pertahankan `.env`.
 
 ## Troubleshooting
 
@@ -31,10 +71,14 @@
 | Restart terus saat start | `WS_URL` salah atau API tidak bisa diakses |
 | `No COM ports found!` | Printer belum terpasang/pair, atau driver USB-serial belum ada |
 | Port sibuk / access denied | Tutup aplikasi lain yang memakai port, cek `PRINTER_COM` |
-| Dashboard sukses tapi tidak tercetak | Agent tidak terhubung, pastikan muncul `Connected to server` |
+| Dashboard sukses tapi tidak tercetak | Agent tidak terhubung, pastikan muncul `Connected to server` dan `Printer registered` |
+| `Server error: register: token agent tidak valid` | `AGENT_TOKEN` kosong atau berbeda dengan server |
 | Printer dicabut lalu tidak mau cetak | Tutup lalu jalankan ulang `start.bat` |
 
 ## Pengembangan
+
+<details>
+<summary><b>Menjalankan dari source & rilis</b></summary>
 
 ```bash
 npm install
@@ -42,6 +86,10 @@ cp .env.example .env
 npm run dev
 ```
 
-Push ke `main` → versioning → zip Windows x64 (dengan `node_modules`) → GitHub Release. Commit pakai Conventional Commits (`feat:` → minor, `fix:` → patch).
+Push ke `main` → versioning → zip Windows x64 (dengan `node_modules`) → GitHub Release. Commit pakai [Conventional Commits](https://www.conventionalcommits.org/) (`feat:` → minor, `fix:` → patch).
+
+</details>
 
 Tulis rancangan di [DESIGN.md](DESIGN.md) sebelum mengubah kode. Aturan lengkap di [AGENTS.md](AGENTS.md).
+
+<p align="center"><sub>Bagian dari <a href="https://github.com/Indah-Berbagi-Foundation/SaungKpSawah-API">SaungKpSawah API</a> · <a href="https://github.com/Indah-Berbagi-Foundation/SaungKpSawah-Order">SaungKpSawah Web</a></sub></p>

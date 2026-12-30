@@ -8,6 +8,12 @@ import sharp from "sharp";
 import { SerialPort } from "serialport";
 
 const WS_URL = process.env.WS_URL;
+// Token rahasia yang sama dengan AGENT_TOKEN di server API (AGENT-20261229-ws-token).
+const AGENT_TOKEN = process.env.AGENT_TOKEN;
+
+if (!AGENT_TOKEN) {
+  console.warn("AGENT_TOKEN is empty: the server will reject this printer. Fill AGENT_TOKEN in .env");
+}
 
 let device; // device tetap reuse di semua print job
 
@@ -53,12 +59,27 @@ async function connect() {
       JSON.stringify({
         type: "register",
         printer_id: "kasir-1",
+        token: AGENT_TOKEN,
       }),
     );
   });
 
   ws.on("message", async (data) => {
-    const message = JSON.parse(data);
+    let message;
+    try {
+      message = JSON.parse(data);
+    } catch {
+      console.error("Invalid message from server");
+      return;
+    }
+
+    if (message.type === "register_ok") {
+      console.log("Printer registered");
+    }
+
+    if (message.type === "error") {
+      console.error(`Server error: ${message.message}`);
+    }
 
     if (message.type === "print") {
       console.log("Received print job");
@@ -86,6 +107,11 @@ async function connect() {
         console.error("Print error:", err);
       }
     }
+  });
+
+  // Tanpa listener ini, gagal konek (mis. API mati) membuat proses crash.
+  ws.on("error", (err) => {
+    console.error("WebSocket error:", err.message || err.code || err);
   });
 
   ws.on("close", () => {

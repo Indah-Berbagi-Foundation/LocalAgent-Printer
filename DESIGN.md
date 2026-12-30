@@ -68,6 +68,30 @@ Untuk perbaikan kecil yang tidak mengubah protokol maupun cara instalasi.
 
 ## Entri
 
+### AGENT-20261229-readme — Tampilan README lebih rapi
+
+- **Status:** Selesai (belum di-commit; working tree `main`)
+- **Tanggal:** 2026-12-29
+- **Terkait:** BE-20261229-readme, FE-20261229-readme
+- **Perubahan:** header logo + badge (Node.js, Windows, rilis terbaru, CI), diagram alur cetak (Mermaid), langkah instalasi bernomor, troubleshooting dan pengembangan dalam `<details>`. Isi teknis tetap.
+- **Hasil:** badge rilis & status workflow `release.yml` dinamis (repo publik, URL badge dicek 200), tombol unduh, diagram alur cetak dirender tanpa error, peringatan token dan tips dalam blok `[!WARNING]`/`[!TIP]`.
+
+---
+
+### AGENT-20261229-ws-token — Register ke API memakai `AGENT_TOKEN`
+
+- **Status:** Selesai (belum di-commit; perubahan ada di working tree `main`, pindahkan ke branch mis. `feat/agent/security` sebelum commit)
+- **Terkait:** BE-20261229-security-a (kontrak WS lengkap di sana)
+- **Masalah:** siapa pun bisa register sebagai `kasir-1` dan menerima gambar invoice. API kini menolak `register` tanpa token yang cocok dengan env `AGENT_TOKEN` di server.
+- **Perubahan:**
+  - `index.js`: baca `AGENT_TOKEN` dari `.env`; kirim `{type:"register", printer_id:"kasir-1", token}`; log jelas bila server membalas `{type:"error"}` (mis. token salah); peringatan saat start bila `AGENT_TOKEN` kosong.
+  - Tambah `ws.on("error")` dan `try/catch` di `JSON.parse` agar pesan baru dari server (mis. `error`) tidak menjatuhkan proses.
+  - `.env.example`: `AGENT_TOKEN=`.
+  - `readme.md`: langkah isi `AGENT_TOKEN`.
+- **Verifikasi:** bersama backend lokal: token benar → menerima `print`; token salah/kosong → log error, tidak menerima `print`; `node --check index.js`.
+- **Catatan instalasi:** PC kasir wajib menambah `AGENT_TOKEN` di `.env` saat update ke versi ini, bila tidak printer berhenti mencetak.
+- **Hasil:** sesuai rencana, plus log `err.message || err.code` (koneksi ditolak sebelumnya mencetak pesan kosong). Uji ke backend lokal: token benar → `Connected to server` + `Printer registered`; salah/kosong → `Server error: register: token agent tidak valid` (+ peringatan saat start bila kosong); API mati → `WebSocket error: ECONNREFUSED` lalu reconnect, tidak crash. `node --check index.js` lolos. Cetak fisik belum diuji (tidak ada printer di mesin uji).
+
 ### AGENT-20261220-bat-crlf — `start.bat` selalu ber-line ending CRLF
 
 - **Status:** Selesai (belum di-commit)

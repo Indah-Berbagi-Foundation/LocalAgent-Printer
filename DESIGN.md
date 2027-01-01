@@ -68,6 +68,15 @@ Untuk perbaikan kecil yang tidak mengubah protokol maupun cara instalasi.
 
 ## Entri
 
+### AGENT-20270101-license-proprietary — Lisensi proprietary (All Rights Reserved) milik Genius Capture
+
+- **Status:** Selesai (belum di-commit)
+- **Tanggal:** 2027-01-01
+- **Latar:** keputusan user: proyek dibuat tim Genius Capture (2 orang: developer dan desainer) untuk dijual ke pihak lain, bukan open source. Lisensi sebelumnya AGPL-3.0 (open source copyleft) di `LICENSE`, dan `package.json` tidak konsisten (ISC / kosong). Frontend mungkin kelak dibuka publik untuk portofolio, tetap dengan lisensi proprietary; backend tetap private.
+- **Rancangan:** `LICENSE` diganti teks proprietary "Copyright (c) <tahun> Genius Capture. All rights reserved." (tidak ada izin pakai/salin/ubah/jual tanpa perjanjian lisensi tertulis; repo yang terlihat publik tidak memberi hak pakai; komponen pihak ketiga tetap mengikuti lisensinya). `package.json`: `"license": "UNLICENSED"`, `"private": true`. Dokumentasi yang menyebut AGPL/ISC disesuaikan. Repo ini juga direncanakan diarsipkan bila cetak langsung dari browser berhasil.
+- **Catatan:** versi yang pernah dipublikasikan dengan AGPL tetap AGPL bagi yang sudah mengambilnya; lisensi baru berlaku ke depan. TinyMCE (GPL-2.0-or-later) di frontend dibiarkan dulu atas keputusan user.
+- **Hasil:** `LICENSE` diganti teks proprietary (Copyright (c) 2024-2027 Genius Capture); `package.json` + root `package-lock.json` `"license": "UNLICENSED"`, `"private": true`; bagian License/Lisensi di `readme.md` & `readme.id.md`; catatan lisensi di `AGENTS.md`.
+
 ### AGENT-20261229-readme — Tampilan README lebih rapi
 
 - **Status:** Selesai (belum di-commit; working tree `main`)
